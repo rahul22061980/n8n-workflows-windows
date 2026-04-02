@@ -1,0 +1,26 @@
+# Excluded folders
+evolution-api/
+sample files/
+
+# Sensitive credentials
+google_token.json
+client_secret_desktop.json
+*.env
+
+# Python cache
+__pycache__/
+*.pyc
+*.pyo
+
+# Logs
+*.log
+pdf_processor.log
+n8n.log
+evolution.log
+
+# Temp/output files
+diag.txt
+run_log.txt
+
+# Node modules (if any)
+node_modules/

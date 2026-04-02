@@ -1,0 +1,173 @@
+{
+  "nodes": [
+    {
+      "parameters": {
+        "path": "whatsapp-webhook",
+        "options": {}
+      },
+      "id": "webhook-node",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "position": [
+        200,
+        300
+      ],
+      "webhookId": "whatsapp-webhook"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "value1": "={{$node[\"Webhook\"].json[\"data\"][\"key\"][\"remoteJid\"]}}",
+              "value2": "9871670077@s.whatsapp.net"
+            },
+            {
+              "value1": "={{$node[\"Webhook\"].json[\"data\"][\"message\"][\"documentMessage\"][\"mimetype\"]}}",
+              "value2": "application/pdf"
+            }
+          ]
+        }
+      },
+      "id": "filter-node",
+      "name": "Check Number & PDF",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [
+        400,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "url": "=http://localhost:8080/instance/download/media/{{$node[\"Webhook\"].json[\"data\"][\"key\"][\"remoteJid\"]}}/{{$node[\"Webhook\"].json[\"data\"][\"message\"][\"documentMessage\"][\"directPath\"]}}",
+        "responseFormat": "file",
+        "options": {}
+      },
+      "id": "download-node",
+      "name": "Download PDF Buffer",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [
+        600,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "command": "=python \"c:\\Myspace\\Tech\\n8n\\reeliable-pdf-processor.py\" \"{{$node[\"Download PDF Buffer\"].json[\"filePath\"]}}\""
+      },
+      "id": "execute-node",
+      "name": "Process PDF",
+      "type": "n8n-nodes-base.executeCommand",
+      "typeVersion": 1,
+      "position": [
+        800,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "folder",
+        "operation": "upload",
+        "fileId": "1hvQv990_rNHbFKjPwQLgI8VtQP_Gq0OK",
+        "fileContent": "={{$node[\"Process PDF\"].binary.data}}",
+        "options": {}
+      },
+      "id": "drive-node",
+      "name": "Google Drive",
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 2,
+      "position": [
+        1000,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=http://localhost:8080/message/sendMedia/{{$node[\"Webhook\"].json[\"instance\"]}}",
+        "sendBinaryData": true,
+        "binaryPropertyName": "data",
+        "bodyParametersUI": {
+          "parameter": [
+            {
+              "name": "number",
+              "value": "9871670077"
+            },
+            {
+              "name": "mediatype",
+              "value": "document"
+            }
+          ]
+        }
+      },
+      "id": "send-node",
+      "name": "Send back to WhatsApp",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [
+        1200,
+        300
+      ]
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Check Number & PDF",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Number & PDF": {
+      "main": [
+        [
+          {
+            "node": "Download PDF Buffer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Download PDF Buffer": {
+      "main": [
+        [
+          {
+            "node": "Process PDF",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Process PDF": {
+      "main": [
+        [
+          {
+            "node": "Google Drive",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Drive": {
+      "main": [
+        [
+          {
+            "node": "Send back to WhatsApp",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  }
+}

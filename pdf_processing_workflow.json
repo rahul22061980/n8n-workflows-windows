@@ -1,0 +1,168 @@
+{
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "whatsapp-webhook",
+        "options": {}
+      },
+      "id": "e305e5da-48eb-4e6f-96a8-f58c4f92be5a",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "position": [
+        250,
+        300
+      ],
+      "webhookId": "whatsapp-webhook"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "value1": "={{$node[\"Webhook\"].json[\"data\"][\"key\"][\"remoteJid\"]}}",
+              "operation": "equal",
+              "value2": "9871670077@s.whatsapp.net"
+            },
+            {
+              "value1": "={{$node[\"Webhook\"].json[\"data\"][\"message\"][\"documentMessage\"][\"mimetype\"]}}",
+              "operation": "equal",
+              "value2": "application/pdf"
+            }
+          ]
+        }
+      },
+      "id": "78716700-77a8-4444-9999-000000000001",
+      "name": "Check Number & PDF",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [
+        450,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "url": "=http://localhost:8080/instance/download/media/{{$node[\"Webhook\"].json[\"data\"][\"key\"][\"remoteJid\"]}}/{{$node[\"Webhook\"].json[\"data\"][\"message\"][\"documentMessage\"][\"directPath\"]}}",
+        "responseFormat": "file",
+        "options": {}
+      },
+      "id": "67812345-abcd-4222-9999-000000000002",
+      "name": "Download PDF Buffer",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [
+        650,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "command": "=python \"c:\\Myspace\\Tech\\n8n\\reeliable-pdf-processor.py\" \"{{$node[\"Read/Write File\"].json[\"filePath\"]}}\""
+      },
+      "id": "33333333-3333-3333-3333-333333333333",
+      "name": "Process PDF",
+      "type": "n8n-nodes-base.executeCommand",
+      "typeVersion": 1,
+      "position": [
+        1050,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "upload",
+        "fileId": "1hvQv990_rNHbFKjPwQLgI8VtQP_Gq0OK",
+        "fileContent": "={{$node[\"Read Processed File\"].binary.data}}",
+        "options": {
+          "name": "={{$node[\"Read/Write File\"].json[\"fileName\"]}}"
+        }
+      },
+      "id": "55555555-5555-5555-5555-555555555555",
+      "name": "Google Drive",
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 2,
+      "position": [
+        1450,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://localhost:8080/message/sendMedia/{{$node[\"Webhook\"].json[\"instance\"]}}",
+        "bodyParameters": {
+          "number": "9871670077",
+          "media": "={{$node[\"Read Processed File\"].binary.data}}",
+          "mediatype": "document"
+        }
+      },
+      "id": "66666666-6666-6666-6666-666666666666",
+      "name": "Send back to WhatsApp",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [
+        1650,
+        300
+      ]
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Check Number & PDF",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Number & PDF": {
+      "main": [
+        [
+          {
+            "node": "Download PDF Buffer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Download PDF Buffer": {
+      "main": [
+        [
+          {
+            "node": "Process PDF",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Process PDF": {
+      "main": [
+        [
+          {
+            "node": "Google Drive",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Drive": {
+      "main": [
+        [
+          {
+            "node": "Send back to WhatsApp",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  }
+}

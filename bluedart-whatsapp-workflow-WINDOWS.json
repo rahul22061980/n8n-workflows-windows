@@ -1,0 +1,219 @@
+{
+  "name": "BlueDart PDF Processor - WhatsApp (Windows)",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "whatsapp-webhook",
+        "options": {}
+      },
+      "id": "1b68ae46-051c-4491-9ce9-1415bc6e5955",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "position": [816, -480],
+      "webhookId": "whatsapp-webhook"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "value1": "={{ $node[\"Webhook\"].json.body.data.key.remoteJid }}",
+              "value2": "120363413171580600@g.us"
+            },
+            {
+              "value1": "={{ $node[\"Webhook\"].json.body.data.message.documentMessage.mimetype }}",
+              "value2": "application/pdf"
+            },
+            {
+              "value1": "={{ $node[\"Webhook\"].json.body.event }}",
+              "value2": "messages.upsert"
+            }
+          ]
+        }
+      },
+      "id": "97fcdd52-adbb-4b45-acb5-526c0d8754f9",
+      "name": "Check Number & PDF",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [1024, -480]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=http://localhost:8080/chat/getBase64FromMediaMessage/{{ $node[\"Webhook\"].json.body.instance }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "apikey", "value": "reeliable_key_123" }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ message: { key: $node[\"Webhook\"].json.body.data.key, message: $node[\"Webhook\"].json.body.data.message } }) }}",
+        "options": {}
+      },
+      "id": "ff001122-aaaa-bbbb-cccc-dd0011223344",
+      "name": "Fetch PDF Base64",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [1232, -480]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://127.0.0.1:4444/process",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ base64: $input.first().json.base64 }) }}",
+        "options": {}
+      },
+      "id": "bb223344-ccdd-eeff-0011-223344556677",
+      "name": "Process PDF",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [1440, -480]
+    },
+    {
+      "parameters": {
+        "jsCode": "// No fs needed — base64 comes directly from the Python server response\nconst data = $input.first().json;\nif (!data.base64) throw new Error('Python server error: ' + JSON.stringify(data));\n\nreturn [{\n  json: { base64: data.base64, filename: data.filename },\n  binary: {\n    data: {\n      data: data.base64,\n      mimeType: 'application/pdf',\n      fileName: data.filename\n    }\n  }\n}];"
+      },
+      "id": "aabbcc11-1234-5678-abcd-ef1234567890",
+      "name": "Prepare Binary",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1616, -480]
+    },
+    {
+      "parameters": {
+        "resource": "file",
+        "operation": "upload",
+        "name": "={{ $json.filename }}",
+        "inputDataFieldName": "data",
+        "options": {}
+      },
+      "id": "54a0e877-93e1-41e6-8e08-c9438abd413f",
+      "name": "Upload to Google Drive",
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 2,
+      "position": [1824, -480],
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "zBaRh22SyHQvAwDD",
+          "name": "Google Drive account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=http://localhost:8080/message/sendMedia/{{ $node[\"Webhook\"].json.body.instance }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "apikey", "value": "reeliable_key_123" }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"number\": \"120363413171580600@g.us\",\n  \"mediatype\": \"document\",\n  \"mimetype\": \"application/pdf\",\n  \"caption\": \"Processed BlueDart Label\",\n  \"media\": \"{{ $json.base64 }}\",\n  \"fileName\": \"{{ $json.filename }}\"\n}",
+        "options": {}
+      },
+      "id": "292f1c4c-e6e6-401e-9223-ac289b5c73f0",
+      "name": "Send back to WhatsApp",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [2032, -480]
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [{ "node": "Check Number & PDF", "type": "main", "index": 0 }]
+      ]
+    },
+    "Check Number & PDF": {
+      "main": [
+        [{ "node": "Fetch PDF Base64", "type": "main", "index": 0 }]
+      ]
+    },
+    "Fetch PDF Base64": {
+      "main": [
+        [{ "node": "Process PDF", "type": "main", "index": 0 }]
+      ]
+    },
+    "Process PDF": {
+      "main": [
+        [{ "node": "Prepare Binary", "type": "main", "index": 0 }]
+      ]
+    },
+    "Prepare Binary": {
+      "main": [
+        [{ "node": "Upload to Google Drive", "type": "main", "index": 0 }]
+      ]
+    },
+    "Upload to Google Drive": {
+      "main": [
+        [{ "node": "Send back to WhatsApp", "type": "main", "index": 0 }]
+      ]
+    }
+  },
+  "pinData": {
+    "Webhook": [
+      {
+        "headers": {
+          "accept": "application/json, text/plain, */*",
+          "content-type": "application/json",
+          "user-agent": "axios/1.13.2",
+          "content-length": "230835",
+          "accept-encoding": "gzip, compress, deflate, br",
+          "host": "localhost:5678",
+          "connection": "keep-alive"
+        },
+        "params": {},
+        "query": {},
+        "body": {
+          "event": "messages.upsert",
+          "instance": "klephant-9871670077",
+          "data": {
+            "key": {
+              "remoteJid": "919871670077@s.whatsapp.net",
+              "remoteJidAlt": "919871670077@s.whatsapp.net",
+              "fromMe": true,
+              "id": "3EB05C0F4EF3912B6664C1",
+              "participant": "",
+              "addressingMode": "lid"
+            },
+            "pushName": "Klephant India",
+            "status": "SERVER_ACK",
+            "message": {
+              "documentMessage": {
+                "url": "https://mmg.whatsapp.net/v/t62.7119-24/545157329_1466053784926798_6146504911985939216_n.enc",
+                "mimetype": "application/pdf",
+                "title": "3450.pdf",
+                "fileName": "3450.pdf",
+                "pageCount": 1
+              }
+            },
+            "messageType": "documentMessage",
+            "messageTimestamp": 1774794646,
+            "instanceId": "589cf408-a195-4ff4-910f-178ba7e27626",
+            "source": "web"
+          },
+          "destination": "http://localhost:5678/webhook/whatsapp-webhook",
+          "date_time": "2026-03-29T20:01:06.499Z",
+          "sender": "919871670077@s.whatsapp.net",
+          "server_url": "http://localhost:8080",
+          "apikey": null
+        },
+        "webhookUrl": "http://localhost:5678/webhook/whatsapp-webhook",
+        "executionMode": "production"
+      }
+    ]
+  },
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "5b0b73da1c428b7540d05e895f1ad393570a1d7c5d6789146f69831d750dbb61"
+  }
+}

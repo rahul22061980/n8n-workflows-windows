@@ -1,0 +1,126 @@
+{
+  "name": "BlueDart PDF Processor - WhatsApp",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "whatsapp-webhook",
+        "options": {}
+      },
+      "id": "1b68ae46-051c-4491-9ce9-1415bc6e5955",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "position": [200, 300],
+      "webhookId": "whatsapp-webhook"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "value1": "={{ $json.body.data.key.remoteJid }}",
+              "value2": "120363413171580600@g.us"
+            },
+            {
+              "value1": "={{ $json.body.data.message.documentMessage.mimetype }}",
+              "value2": "application/pdf"
+            },
+            {
+              "value1": "={{ $json.body.event }}",
+              "value2": "messages.upsert"
+            }
+          ]
+        }
+      },
+      "id": "97fcdd52-adbb-4b45-acb5-526c0d8754f9",
+      "name": "Check Number & PDF",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [420, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=http://localhost:8080/chat/getBase64FromMediaMessage/{{ $('Webhook').item.json.body.instance }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "apikey", "value": "rahul_nagarro" }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ message: { key: $('Webhook').item.json.body.data.key, message: $('Webhook').item.json.body.data.message } }) }}",
+        "options": {}
+      },
+      "id": "ff001122-aaaa-bbbb-cccc-dd0011223344",
+      "name": "Fetch PDF Base64",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [640, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://127.0.0.1:4444/process",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ base64: $input.first().json.base64 }) }}",
+        "options": {}
+      },
+      "id": "bb223344-ccdd-eeff-0011-223344556677",
+      "name": "Process PDF",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [860, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=http://localhost:8080/message/sendMedia/{{ $('Webhook').item.json.body.instance }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "apikey", "value": "rahul_nagarro" }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"number\": \"120363327969618917@g.us\",\n  \"mediatype\": \"document\",\n  \"mimetype\": \"application/pdf\",\n  \"caption\": \"✅ Processed BlueDart Label\",\n  \"media\": \"{{ $json.base64 }}\",\n  \"fileName\": \"{{ $json.filename }}\"\n}",
+        "options": {}
+      },
+      "id": "292f1c4c-e6e6-401e-9223-ac289b5c73f0",
+      "name": "Send back to WhatsApp",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [1080, 300]
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [{ "node": "Check Number & PDF", "type": "main", "index": 0 }]
+      ]
+    },
+    "Check Number & PDF": {
+      "main": [
+        [{ "node": "Fetch PDF Base64", "type": "main", "index": 0 }]
+      ]
+    },
+    "Fetch PDF Base64": {
+      "main": [
+        [{ "node": "Process PDF", "type": "main", "index": 0 }]
+      ]
+    },
+    "Process PDF": {
+      "main": [
+        [{ "node": "Send back to WhatsApp", "type": "main", "index": 0 }]
+      ]
+    }
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": true
+  }
+}

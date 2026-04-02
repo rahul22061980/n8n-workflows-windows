@@ -1,0 +1,139 @@
+{
+  "name": "Bday Whatsapp Messages",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "30 2,6,10 * * *"
+            }
+          ]
+        }
+      },
+      "id": "a1b2c3d4-0001-0001-0001-000000000001",
+      "name": "Schedule Trigger",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [-600, 0]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "https://gas-proxy-1086571874387.us-central1.run.app/gasProxy?method=getUnsentBirthdayMessagesCustomers",
+        "options": {}
+      },
+      "id": "a1b2c3d4-0001-0001-0001-000000000002",
+      "name": "Get Birthday Customers",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [-400, 0]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Extract the customers array from the nested API response\nconst customers = $input.first().json?.data?.result?.data?.result;\n\nif (!customers || customers.length === 0) {\n  // Return empty — n8n will stop processing downstream nodes\n  return [];\n}\n\n// Return each customer as a separate item so downstream nodes run once per customer\nreturn customers.map(c => ({ json: c }));"
+      },
+      "id": "a1b2c3d4-0001-0001-0001-000000000003",
+      "name": "Split Customers",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [-200, 0]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://localhost:8080/message/sendText/klephant-9871670077",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "apikey",
+              "value": "reeliable_key_123"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"number\": \"91{{ $json.phone }}\",\n  \"text\": \"Hi {{ $json.firstName }}!\\n\\nThank you so much for your previous order with *Klephant*! Whether you're a new friend or one of our lovely returning moms, we're thrilled to be part of your little one's bedtime\\n\\nIf you don't mind sharing - when is your kiddo's birthday? We'd love to send a tiny surprise around their special day (nothing commercial, just something cute).\\n\\nAlso, many happy moms have already planned their *birthday return favours* with Klephant - we'd love to help you too if you're ever planning something fun\\n\\nSending lots of bedtime hugs from Team Klephant!\\n*www.klephant.com*\"\n}",
+        "options": {
+          "batching": {
+            "batch": {
+              "batchSize": 1,
+              "batchInterval": 15000
+            }
+          }
+        }
+      },
+      "id": "a1b2c3d4-0001-0001-0001-000000000004",
+      "name": "Send WhatsApp Message",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [0, 0],
+      "continueOnFail": true
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "=https://gas-proxy-1086571874387.us-central1.run.app/gasProxy?method=updateBdayStatus&phone={{ $node[\"Split Customers\"].json.phone }}",
+        "options": {}
+      },
+      "id": "a1b2c3d4-0001-0001-0001-000000000005",
+      "name": "Mark as Sent",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [200, 0],
+      "continueOnFail": true
+    }
+  ],
+  "connections": {
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "Get Birthday Customers",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Birthday Customers": {
+      "main": [
+        [
+          {
+            "node": "Split Customers",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split Customers": {
+      "main": [
+        [
+          {
+            "node": "Send WhatsApp Message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send WhatsApp Message": {
+      "main": [
+        [
+          {
+            "node": "Mark as Sent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "meta": {
+    "instanceId": "5b0b73da1c428b7540d05e895f1ad393570a1d7c5d6789146f69831d750dbb61"
+  }
+}
